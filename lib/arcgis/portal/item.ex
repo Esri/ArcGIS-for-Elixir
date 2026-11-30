@@ -198,31 +198,23 @@ defmodule ArcGIS.Portal.Item do
   end
 
   def delete(%Portal{} = portal, items, options) when is_list(items) do
-    {deletions, _} =
-      Enum.reduce(
-        items,
-        {%{}, nil},
-        fn %{id: id, owner: owner}, {deletions, default_user} ->
-          {user, new_default_user} =
-            cond do
-              owner != nil ->
-                {owner, default_user}
+    batches = Enum.group_by(items, fn item -> if item.owner != "", do: item.owner end, & &1.id)
+    {ownerless, batches} = Map.pop(batches, nil, [])
+    results = %{deletions: [], failures: []}
 
-              default_user != nil ->
-                {default_user, default_user}
+    {batches, results} =
+      case ownerless do
+        [] ->
+          {batches, results}
 
-              true ->
-                {:ok, token_user} =
-                  ArcGIS.User.from_token(portal, Keyword.get(options, :auth_token))
+        ids ->
+          case ArcGIS.User.username_from_token(portal, options[:auth_token]) do
+            {:ok, owner} -> {Map.update(batches, owner, ids, &(ids ++ &1)), results}
+            {:error, reason} -> {batches, add_errors(reason, ids, results)}
+          end
+      end
 
-                {token_user, token_user}
-            end
-
-          {Map.update(deletions, user, [id], fn ids -> [id | ids] end), new_default_user}
-        end
-      )
-
-    Enum.reduce(deletions, %{deletions: [], failures: []}, fn batch, results ->
+    Enum.reduce(batches, results, fn batch, results ->
       delete_batch(batch, portal, options, results)
     end)
   end

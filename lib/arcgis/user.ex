@@ -95,6 +95,19 @@ defmodule ArcGIS.User do
     end
   end
 
+  @doc "Returns the portal username associated with an authentication token."
+  @spec username_from_token(Portal.t(), String.t() | nil) :: {:ok, String.t()} | {:error, term()}
+  def username_from_token(portal, token) when is_binary(token) do
+    with {:ok, user} <- from_token(portal, token) do
+      case user.name.user do
+        username when is_binary(username) and username != "" -> {:ok, username}
+        _ -> {:error, "Token did not identify a portal user"}
+      end
+    end
+  end
+
+  def username_from_token(_, nil), do: {:error, "An authentication token is required"}
+
   @spec subscriptions(Portal.t(), token :: String.t()) :: {:ok, map()} | {:error, term}
   @doc """
   Fetches subscription associated with the provided authorization token.

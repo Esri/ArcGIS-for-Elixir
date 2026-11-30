@@ -26,7 +26,7 @@ defmodule ArcGIS.Feature.Service do
   @cache_name :feature_service_urls
 
   @enforce_keys [:id]
-  defstruct [:portal, :id, :schema]
+  defstruct [:portal, :id, :schema, :owner]
 
   @typedoc """
   Definition of a feature service including the Portal it is hosted on and the Feature Service's ID
@@ -35,24 +35,22 @@ defmodule ArcGIS.Feature.Service do
   @type t() :: %__MODULE__{
           portal: Portal.t(),
           id: String.t(),
+          owner: String.t() | nil,
           schema: nil | ArcGIS.Feature.Schema.t()
         }
 
   @spec create(Portal.t(), CreateParameters.t(), options :: Portal.portal_options()) ::
           {:ok, t()} | {:error, reason :: String.t()}
-  def create(%Portal{} = portal, %CreateParameters{} = parameters, options) do
+  def create(%Portal{} = portal, %CreateParameters{owner: nil} = parameters, options) do
+    with {:ok, owner} <- ArcGIS.User.username_from_token(portal, options[:auth_token]) do
+      create(portal, %{parameters | owner: owner}, options)
+    end
+  end
+
+  def create(%Portal{} = portal, %CreateParameters{owner: owner} = parameters, options)
+      when is_binary(owner) do
     # TODO: support the following? tags, snippet, overwrite, isView
-    owner =
-      cond do
-        is_binary(parameters.owner) ->
-          parameters.owner
-
-        is_binary(Keyword.get(options, :auth_token)) ->
-          {:ok, user} = ArcGIS.User.from_token(portal, Keyword.get(options, :auth_token))
-          user.name.user
-      end
-
-    default_params = %{"supportedQueryFormats" => "JSON", "owner" => owner}
+    default_params = %{"supportedQueryFormats" => "JSON"}
 
     params =
       Enum.reduce(Map.from_struct(parameters), default_params, &generate_create_document/2)
@@ -71,7 +69,7 @@ defmodule ArcGIS.Feature.Service do
 
     case Portal.post(portal, resource, form_data, options) do
       {:ok, %{"itemId" => id, "serviceurl" => url}} ->
-        service = %__MODULE__{portal: portal, id: id}
+        service = %__MODULE__{portal: portal, id: id, owner: owner}
         cache(service, url)
         {:ok, service}
 
