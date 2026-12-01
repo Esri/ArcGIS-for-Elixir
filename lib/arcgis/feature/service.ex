@@ -253,11 +253,16 @@ defmodule ArcGIS.Feature.Service do
     Map.put(acc, "spatialReference", %{"wkid" => wkid})
   end
 
+  defp generate_create_document({:service_data_type, :object_3d}, acc) do
+    Map.put(acc, "serviceDataType", "Object3D")
+  end
+
   defp generate_create_document({key, value}, acc)
        when key in [
               :allow_geometry_updates,
               :description,
               :has_static_data,
+              :layers,
               :max_record_count,
               :name,
               :owner,
