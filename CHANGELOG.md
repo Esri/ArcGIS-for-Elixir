@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.0.5
+
+* Improvements
+  * Add the owner to `ArcGIS.Feature.Service`
+  * Only look up service owner in `ArcGIS.Feature.Service.create/3` if not present
+
 ## v1.0.4
 
 * Fixes
