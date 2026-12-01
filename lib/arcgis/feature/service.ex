@@ -31,7 +31,6 @@ defmodule ArcGIS.Feature.Service do
   @typedoc """
   Definition of a feature service including the Portal it is hosted on and the Feature Service's ID
   """
-
   @type t() :: %__MODULE__{
           portal: Portal.t(),
           id: String.t(),
@@ -42,7 +41,8 @@ defmodule ArcGIS.Feature.Service do
   @spec create(Portal.t(), CreateParameters.t(), options :: Portal.portal_options()) ::
           {:ok, t()} | {:error, reason :: String.t()}
   def create(%Portal{} = portal, %CreateParameters{owner: nil} = parameters, options) do
-    with {:ok, owner} <- ArcGIS.User.username_from_token(portal, options[:auth_token]) do
+    with {:ok, %ArcGIS.User{name: %{user: owner}}} <-
+           ArcGIS.User.from_token(portal, Keyword.get(options, :auth_token)) do
       create(portal, %{parameters | owner: owner}, options)
     end
   end
