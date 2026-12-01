@@ -24,29 +24,36 @@ defmodule ArcGIS.Feature.Service.CreateParameters do
     :name,
     :spatial_reference,
     capabilities: [:query, :create, :update, :delete, :editing],
+    layers: nil,
     owner: nil,
     allow_geometry_updates: true,
     has_static_data: false,
     max_record_count: 50_000,
     folder_id: nil,
     description: nil,
-    editor_tracking: false
+    editor_tracking: false,
+    service_data_type: nil
   ]
 
+  @typedoc "The data type sent as `serviceDataType` when creating a feature service."
+  @type service_data_type :: :object_3d
+
   @typedoc "Access capaibilties for the server"
-  @type capability :: :query | :create | :update | :delete | :editing
+  @type capability :: :query | :create | :update | :delete | :editing | :change_tracking
 
   @typedoc "Parameters to be used in the creation of a new feature service"
   @type t :: %__MODULE__{
           name: String.t(),
           spatial_reference: non_neg_integer,
           capabilities: [capability],
+          layers: [map()] | nil,
           allow_geometry_updates: boolean,
           has_static_data: boolean,
           max_record_count: non_neg_integer,
           owner: String.t() | nil,
           folder_id: String.t() | nil,
           description: String.t() | nil,
-          editor_tracking: boolean
+          editor_tracking: boolean,
+          service_data_type: service_data_type() | nil
         }
 end
