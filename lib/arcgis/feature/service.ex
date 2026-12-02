@@ -59,13 +59,7 @@ defmodule ArcGIS.Feature.Service do
 
     form_data = %{"outputType" => "featureService", "createParameters" => params}
 
-    folder =
-      case parameters.folder_id do
-        nil -> ""
-        id -> "/#{id}"
-      end
-
-    resource = "/content/users/#{owner}#{folder}/createService"
+    resource = Portal.create_user_api_url(portal, owner, [parameters.folder_id, "createService"])
 
     case Portal.post(portal, resource, form_data, options) do
       {:ok, %{"itemId" => id, "serviceurl" => url}} ->

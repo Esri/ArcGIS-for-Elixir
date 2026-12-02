@@ -367,11 +367,7 @@ defmodule ArcGIS.Portal do
   #
   # By default, results are requested in JSON format.
   defp build_request(%__MODULE__{} = portal, relative_path, form_data, options) do
-    url =
-      relative_path
-      |> URI.parse()
-      |> create_sharing_api_url(portal)
-      |> to_string()
+    url = resource_url(portal, relative_path)
 
     params =
       query_parameters(options, form_data, Keyword.get(options, :is_features_query?, false))
@@ -442,6 +438,21 @@ defmodule ArcGIS.Portal do
       true -> Map.put(params, :async, true)
       _ -> params
     end
+  end
+
+  @doc false
+  @spec create_user_api_url(t(), String.t(), [String.t() | nil]) :: String.t()
+  def create_user_api_url(portal, owner, segments) when is_binary(owner) and owner != "" do
+    path =
+      [owner | segments]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.map_join("/", fn segment -> URI.encode(segment, &URI.char_unreserved?/1) end)
+
+    resource_url(portal, "/content/users/" <> path)
+  end
+
+  defp resource_url(portal, resource) do
+    resource |> URI.parse() |> create_sharing_api_url(portal) |> to_string()
   end
 
   defp create_sharing_api_url(

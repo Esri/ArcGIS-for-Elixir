@@ -173,8 +173,7 @@ defmodule ArcGIS.Portal.Item do
     # TODO: support file uploads
     # item.accesas => requires a second call?
     with {:ok, owner} <- owner(portal, options),
-         folder = if(item.folder == nil, do: nil, else: "/#{item.folder}"),
-         resource = "/content/users/#{owner}#{folder}/addItem",
+         resource = Portal.create_user_api_url(portal, owner, [item.folder, "addItem"]),
          {:ok, %{"id" => id}} <-
            Portal.post(portal, resource, as_form_data(item, :create), options) do
       get(portal, id, options)
@@ -222,7 +221,7 @@ defmodule ArcGIS.Portal.Item do
           deletion_results
         ) :: deletion_results
   defp delete_batch({user, item_ids}, portal, options, results) do
-    resource = "/content/users/#{user}/deleteItems"
+    resource = Portal.create_user_api_url(portal, user, ["deleteItems"])
     # no body is used in this POST call
     form_data = %{}
     params = %{items: Enum.join(item_ids, ",")}
@@ -297,7 +296,7 @@ defmodule ArcGIS.Portal.Item do
           [Portal.portal_option()]
         ) :: {:ok, t()} | {:error, reason :: String.t()}
   def share(%Portal{} = portal, %__MODULE__{id: item_id} = item, share_with, options) do
-    resource = "/content/users/#{item.owner}/items/#{item_id}/share"
+    resource = Portal.create_user_api_url(portal, item.owner, ["items", item_id, "share"])
 
     params =
       case share_with do
@@ -323,7 +322,7 @@ defmodule ArcGIS.Portal.Item do
   end
 
   defp update_item(portal, item, options) do
-    resource = "/content/users/#{item.owner}/items/#{item.id}/update"
+    resource = Portal.create_user_api_url(portal, item.owner, ["items", item.id, "update"])
     form_data = as_form_data(item, :update)
 
     case Portal.post(portal, resource, form_data, options) do

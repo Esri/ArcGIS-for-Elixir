@@ -16,6 +16,17 @@ defmodule ArcGIS.Test.Portal do
   use ArcGIS.Test.Helper, async: true
   doctest ArcGIS.Portal
 
+  test "user content URLs preserve the portal base and encode each non-nil segment" do
+    {:ok, portal} = ArcGIS.Portal.new("https://example.org/enterprise")
+    base = "https://example.org/enterprise/sharing/rest/content/users/alice%40example.org"
+
+    assert ArcGIS.Portal.create_user_api_url(portal, "alice@example.org", [nil, "createService"]) ==
+             base <> "/createService"
+
+    assert ArcGIS.Portal.create_user_api_url(portal, "alice@example.org", ["a/b", "addItem"]) ==
+             base <> "/a%2Fb/addItem"
+  end
+
   describe "derfault_portal/1" do
     test "returns a default is nothing is configured" do
       Application.delete_env(:arcgis, :portal)
