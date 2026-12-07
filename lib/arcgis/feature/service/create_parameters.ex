@@ -44,7 +44,7 @@ defmodule ArcGIS.Feature.Service.CreateParameters do
   @typedoc "Parameters to be used in the creation of a new feature service"
   @type t :: %__MODULE__{
           name: String.t(),
-          spatial_reference: non_neg_integer,
+          spatial_reference: non_neg_integer() | map() | nil,
           capabilities: [capability],
           layers: [map()] | nil,
           allow_geometry_updates: boolean,

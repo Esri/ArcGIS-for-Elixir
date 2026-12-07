@@ -247,6 +247,10 @@ defmodule ArcGIS.Feature.Service do
     Map.put(acc, "spatialReference", %{"wkid" => wkid})
   end
 
+  defp generate_create_document({:spatial_reference, reference}, acc) when is_map(reference) do
+    Map.put(acc, "spatialReference", reference)
+  end
+
   defp generate_create_document({:service_data_type, :object_3d}, acc) do
     Map.put(acc, "serviceDataType", "Object3D")
   end
