@@ -172,18 +172,12 @@ defmodule ArcGIS.Portal.Item do
   def create(%Portal{} = portal, %__MODULE__{} = item, options) do
     # TODO: support file uploads
     # item.accesas => requires a second call?
-    owner = owner(portal, options)
-    folder = if item.folder == nil, do: nil, else: "/#{item.folder}"
-    resource = "/content/users/#{owner}#{folder}/addItem"
-
-    form_data = as_form_data(item, :create)
-
-    case Portal.post(portal, resource, form_data, options) do
-      {:ok, %{"id" => id}} ->
-        get(portal, id, options)
-
-      error ->
-        error
+    with {:ok, owner} <- owner(portal, options),
+         folder = if(item.folder == nil, do: nil, else: "/#{item.folder}"),
+         resource = "/content/users/#{owner}#{folder}/addItem",
+         {:ok, %{"id" => id}} <-
+           Portal.post(portal, resource, as_form_data(item, :create), options) do
+      get(portal, id, options)
     end
   end
 
@@ -393,18 +387,23 @@ defmodule ArcGIS.Portal.Item do
   defp owner(portal, options) do
     case Keyword.get(options, :owner) do
       nil -> user_from_token(portal, options)
-      owner -> owner
+      owner -> validate_owner(owner)
     end
   end
 
   defp user_from_token(portal, options) do
-    with token when is_binary(token) <- Keyword.get(options, :auth_token),
-         {:ok, user} <- ArcGIS.User.from_token(portal, token) do
-      user.name.user
-    else
-      _ -> nil
+    case Keyword.get(options, :auth_token) do
+      token when is_binary(token) and token != "" ->
+        with {:ok, user} <- ArcGIS.User.from_token(portal, token),
+             do: validate_owner(user.name.user)
+
+      _ ->
+        {:error, "Invalid auth token"}
     end
   end
+
+  defp validate_owner(owner) when is_binary(owner) and owner != "", do: {:ok, owner}
+  defp validate_owner(_), do: {:error, "Item owner must be a non-empty username"}
 
   defp as_form_data(item, operation) do
     Map.take(item, @form_fields)

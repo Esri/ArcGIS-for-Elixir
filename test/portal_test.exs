@@ -63,6 +63,27 @@ defmodule ArcGIS.Test.Portal do
     end
   end
 
+  describe "item/create" do
+    test "returns an error without making a request when no owner or token is supplied" do
+      Req.Test.stub(ArcGIS, fn _ -> flunk("unexpected portal request") end)
+
+      assert {:error, _} =
+               ArcGIS.Portal.Item.create(Fixtures.portal(), %ArcGIS.Portal.Item{}, [])
+    end
+
+    test "returns the token lookup error without attempting to add the item" do
+      Req.Test.stub(ArcGIS, fn conn ->
+        assert conn.request_path == "/sharing/rest/community/self"
+        Req.Test.json(conn, %{error: %{code: 498, message: "Invalid token"}})
+      end)
+
+      assert {:error, "Invalid token"} =
+               ArcGIS.Portal.Item.create(Fixtures.portal(), %ArcGIS.Portal.Item{},
+                 auth_token: "invalid"
+               )
+    end
+  end
+
   describe "item/update" do
     test "An item serializes properly and passes the Req's encoder" do
       Req.Test.stub(
