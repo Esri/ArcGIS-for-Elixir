@@ -179,7 +179,7 @@ defmodule ArcGIS.Feature do
     Map.put(acc, String.downcase(key), value)
   end
 
-  defp sanitize_attribute(key, value, _field_typess, _portal_type, acc) do
+  defp sanitize_attribute(key, value, _field_types, _portal_type, acc) do
     Map.put(acc, key, value)
   end
 

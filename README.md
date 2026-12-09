@@ -49,14 +49,14 @@ files (e.g. `runtime.exs`) under the `arcgis` key. These include:
   * `portal`: An `ArcGIS.Portal` struct containing default settings such as
     URLs used when accessing an ArcGIS Portal.
   * `portal_client_id`: The string to pass as the client ID to ArcGIS REST APIs.
-  * `default_query_timeout`: The default query timeout in millseconds.
+  * `default_query_timeout`: The default query timeout in milliseconds.
   * `log_errors`: Boolean, whether or not to write errors via `Logger`.
   * `telemetry`: Boolean, whether or not to emit `:telemetry` messages.
 
 ### Testing
 
 In tests, it may be desirable to not run queries against an actual ArcGIS portal. Network
-requests can be mocked by adding this to `config/test.exs` (or simlar):
+requests can be mocked by adding this to `config/test.exs` (or similar):
 
 ```elixir
 config :arcgis, :req_defaults, plug: {Req.Test, ArcGIS}

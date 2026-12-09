@@ -168,7 +168,7 @@ defmodule ArcGIS.User do
       tags: Map.get(raw, "tags", []),
       thumbnail: Map.get(raw, "thumbnail", []),
       timestamps: timestamps_from_map(raw),
-      license: Map.get(raw, "userLincenseTypeId"),
+      license: Map.get(raw, "userLicenseTypeId"),
       user_type: Map.get(raw, "userType", "")
     }
   end
