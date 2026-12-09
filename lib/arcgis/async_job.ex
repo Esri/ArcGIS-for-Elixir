@@ -14,14 +14,14 @@
 
 defmodule ArcGIS.AsyncJob do
   @moduledoc """
-  ArcGIS supports running various requests asyncronously.
+  ArcGIS supports running various requests asynchronously.
 
   In these cases, the response to a request is a document with a status
   and a URL. While the job is not completed, the URL updates the status
   of the job. When it is completed, the URL returns the results (if any).
 
   Passing `async: true` to requests made through an `ArcGIS.Portal` will
-  attempt to run the request asyncronously, and on success will return an
+  attempt to run the request asynchronously, and on success will return an
   `%ArcGIS.AsyncJob{}` struct.
 
   To check on a job's status, pass an `%ArcGIS.AsyncJob{}` struct to

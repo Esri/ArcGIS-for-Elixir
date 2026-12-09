@@ -40,7 +40,7 @@ defmodule ArcGIS.MixProject do
       {:telemetry, "~> 1.0"},
       {:geometry, "~> 1.0"},
 
-      # dev depencencies
+      # dev dependencies
       {:mix_test_watch, ">= 0.0.0", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.6", only: [:dev, :test], runtime: false},
       {:excoveralls, "~> 0.14", only: :test, runtime: false},

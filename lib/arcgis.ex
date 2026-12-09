@@ -65,7 +65,7 @@ defmodule ArcGIS do
 
   @spec default_query_timeout :: pos_integer
   @doc """
-  Returns the configured default query timeout in millseconds. Defaults to 5 minutes.
+  Returns the configured default query timeout in milliseconds. Defaults to 5 minutes.
   """
   def default_query_timeout do
     Application.get_env(:arcgis, :default_query_timeout, @five_minutes)

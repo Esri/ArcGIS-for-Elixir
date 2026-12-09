@@ -237,7 +237,7 @@ defmodule ArcGIS.Test.MutationResult do
 
     failure = %{"success" => false}
     assert {:error, ^error} = MutationResult.validate({:ok, toplevel_error})
-    assert {:error, "Unknown errror"} = MutationResult.validate({:ok, failure})
+    assert {:error, "Unknown error"} = MutationResult.validate({:ok, failure})
 
     assert {:ok, %{failures?: false}} = MutationResult.validate({:ok, %{"success" => true}})
   end

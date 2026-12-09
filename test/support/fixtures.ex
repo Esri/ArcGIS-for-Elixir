@@ -156,7 +156,7 @@ defmodule ArcGIS.Test.Fixtures do
       email: "user@test.com",
       groups: [],
       id: "ad61b33cde1b4be285b8bdaba90a589d",
-      license: nil,
+      license: "GISProfessionalAdvUT",
       name: %{
         first: "Spherical",
         full: "Spherical Cow",
