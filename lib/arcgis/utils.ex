@@ -72,7 +72,7 @@ defmodule ArcGIS.Utils do
     :telemetry.attach_many(
       @local_telemetry_handler_name,
       messages,
-      &__MODULE__.local_telemtry_handler/4,
+      &__MODULE__.local_telemetry_handler/4,
       nil
     )
 
@@ -80,7 +80,7 @@ defmodule ArcGIS.Utils do
   end
 
   @doc false
-  def local_telemtry_handler(event_name, measurements, metadata, _config) do
+  def local_telemetry_handler(event_name, measurements, metadata, _config) do
     Logger.info("#{inspect(event_name)}: #{inspect(measurements)}")
 
     if Enum.member?([[:arcgis, :request, :success], [:arcgis, :request, :error]], event_name) do
@@ -134,7 +134,7 @@ defmodule ArcGIS.Utils do
 
   @doc """
   Ensures the input string is as most max_length characters long, replacing
-  additional characters with an elipsis
+  additional characters with an ellipsis
   """
   @type elide_location :: :center | :right
   @spec elide(string :: String.t(), max_length :: non_neg_integer, elide_where :: elide_location) ::
@@ -262,8 +262,8 @@ defmodule ArcGIS.Utils do
   end
 
   @doc "Returns a string, if it can"
-  @type string_convertable :: atom | number | String.t() | binary
-  @spec as_string([string_convertable] | string_convertable) :: String.t()
+  @type string_convertible :: atom | number | String.t() | binary
+  @spec as_string([string_convertible] | string_convertible) :: String.t()
   def as_string(list) when is_list(list), do: Enum.join(list, " ")
   def as_string(other), do: to_string(other)
 

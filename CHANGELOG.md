@@ -55,7 +55,7 @@ Re-release of v1.0.5 due to packaging issue. No changes.
   * `ArcGIS.User.generate_token` accepts `%ArcGIS.Portal{}` as the first parameter, rather than the third.
     This matches the rest of the library where the portal struct is always the first parameter.
 * Improvements
-  * Added `ArcGIS.AsyncJob`, a utility module and structure for representing and interacting with asyncronous jobs on the platform.
+  * Added `ArcGIS.AsyncJob`, a utility module and structure for representing and interacting with asynchronous jobs on the platform.
   * Added `ArcGIS.Feature.MutationResult`, a utility module for processing the return values of mutations.
   * Added `ArcGIS.Feature.delete/4`, providing bulk delete with a where clause.
   * Increased API consistency (e.g. `%ArcGIS.Portal` is always the first parameter in a function)

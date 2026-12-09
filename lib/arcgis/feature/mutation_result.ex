@@ -55,7 +55,7 @@ defmodule ArcGIS.Feature.MutationResult do
         when results: term(), reason: term()
   def validate({:error, _reason} = error), do: error
   def validate({:ok, %{"error" => error}}), do: {:error, error}
-  def validate({:ok, %{"success" => false}}), do: {:error, "Unknown errror"}
+  def validate({:ok, %{"success" => false}}), do: {:error, "Unknown error"}
 
   def validate({:ok, results}) do
     if ArcGIS.AsyncJob.valid_response?(results) do

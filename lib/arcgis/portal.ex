@@ -43,7 +43,7 @@ defmodule ArcGIS.Portal do
 
   @type hosted_service_definition :: %{
           url: URI.t(),
-          paramters: %{String.t() => String.t()}
+          parameters: %{String.t() => String.t()}
         }
 
   @type hosted_service_name :: String.t()
@@ -96,7 +96,7 @@ defmodule ArcGIS.Portal do
   @type request_options :: [request_option()]
   @type request_data :: [url: String.t(), params: url_meta, headers: url_meta]
 
-  @typedoc "A function that transforms raw ArcGIS results into a more prefereable form. Both one- and two-arity functions are supported, with the two arity receiving a map of metadata including such things as the spatial reference if available."
+  @typedoc "A function that transforms raw ArcGIS results into a more preferable form. Both one- and two-arity functions are supported, with the two arity receiving a map of metadata including such things as the spatial reference if available."
   @type transform_fn ::
           (source :: map -> transformed :: term)
           | (source :: map, metadata :: map -> transformed :: term)

@@ -4,7 +4,7 @@ defmodule ArcGIS.Portal.HelperService do
   URL endpoints and APIs. This module contains the information needed to utilize
   such a helper service.
 
-  Each helper service has at least one published URL and optional additonal parameters
+  Each helper service has at least one published URL and optional additional parameters
   that are implementation-specific to the helper service. Some services may have multiple
   endpoints, and if they do those endpoints (and their parameters, if any) are stored under
   the `auxiliary` key.

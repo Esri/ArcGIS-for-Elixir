@@ -120,7 +120,7 @@ defmodule ArcGIS.Feature.Schema do
 
   defp type_is_foreign_id("GlobalID", field_name, field_name), do: false
   defp type_is_foreign_id("GlobalID", _field_name, _global_id_field_name), do: true
-  defp type_is_foreign_id("esriFieldTypeGUID", _field_nam, _global_id_field_name), do: true
+  defp type_is_foreign_id("esriFieldTypeGUID", _field_name, _global_id_field_name), do: true
   defp type_is_foreign_id(_type, _field_name, _global_id_field_name), do: false
 
   defp id_field_name(%{"globalIdField" => field}), do: field
