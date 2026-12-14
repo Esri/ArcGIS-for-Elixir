@@ -157,8 +157,7 @@ defmodule ArcGIS.Feature.Service do
   """
   def admin_url(%__MODULE__{} = service, options \\ []) do
     with {:ok, uri} <- url(service, options) do
-      path = String.replace(uri.path, "/rest/services/", "/rest/admin/services/", global: false)
-      {:ok, %{uri | path: path}}
+      {:ok, ArcGIS.Service.to_admin_uri(uri)}
     end
   end
 
