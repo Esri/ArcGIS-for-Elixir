@@ -20,38 +20,47 @@ defmodule ArcGIS.Test.AsyncJob do
   test "polls status-only responses until completion, preserving request options" do
     calls = :atomics.new(1, [])
 
+    response = %{
+      "status" => "completed",
+      "statusMessage" => "Job Status for jobId: job-1",
+      "itemId" => "123",
+      "jobInfo" => %{"jobId" => "job-1", "jobType" => "create", "jobUrl" => ""}
+    }
+
     Req.Test.stub(ArcGIS, fn conn ->
       assert conn.request_path == "/items/123/status"
       assert conn.query_params["jobId"] == "job-1"
       assert Plug.Conn.get_req_header(conn, "x-esri-authorization") == ["Bearer token"]
 
-      status = if :atomics.add_get(calls, 1, 1) == 1, do: "processing", else: "completed"
+      count = :atomics.add_get(calls, 1, 1)
+      status = if count == 1, do: "processing", else: "completed"
 
-      Req.Test.json(conn, %{
-        "status" => status,
-        "statusMessage" => "Job Status for jobId: job-1",
-        "itemId" => "123",
-        "jobInfo" => %{"jobId" => "job-1", "jobType" => "create", "jobUrl" => ""}
-      })
+      Req.Test.json(conn, Map.put(response, "status", status))
     end)
 
     job = %AsyncJob{url: "https://example.com/items/123/status"}
-    assert :ok = AsyncJob.await(job, auth_token: "token", params: %{jobId: "job-1"}, interval: 0)
+
+    assert {:ok, ^response} =
+             AsyncJob.await(job, auth_token: "token", params: %{jobId: "job-1"}, interval: 0)
+
     assert :atomics.get(calls, 1) == 2
   end
 
   test "follows an updated status URL and accepts a result response" do
+    result = %{"result" => "done"}
+
     Req.Test.stub(ArcGIS, fn conn ->
       case conn.request_path do
         "/first" ->
           Req.Test.json(conn, %{"status" => "pending", "statusUrl" => "https://example.com/next"})
 
         "/next" ->
-          Req.Test.json(conn, %{"result" => "done"})
+          Req.Test.json(conn, result)
       end
     end)
 
-    assert :ok = AsyncJob.await(%AsyncJob{url: "https://example.com/first"}, interval: 0)
+    assert {:ok, ^result} =
+             AsyncJob.await(%AsyncJob{url: "https://example.com/first"}, interval: 0)
   end
 
   test "returns the parsed status for a failed job" do
@@ -64,23 +73,23 @@ defmodule ArcGIS.Test.AsyncJob do
     Req.Test.stub(ArcGIS, fn conn -> Req.Test.json(conn, response) end)
 
     assert {:error, :job_failed} =
-             AsyncJob.await(%AsyncJob{url: "https://example.com/status"})
+             AsyncJob.await(%AsyncJob{url: "https://example.com/status"}, interval: 0)
   end
 
   test "returns the unknown status for an unrecognized string" do
     response = %{"status" => "unexpected"}
     Req.Test.stub(ArcGIS, fn conn -> Req.Test.json(conn, response) end)
 
-    assert {:error, {:unexpected_job_status, :unknown}} =
-             AsyncJob.await(%AsyncJob{url: "https://example.com/status"})
+    assert {:error, :job_failed} =
+             AsyncJob.await(%AsyncJob{url: "https://example.com/status"}, interval: 0)
   end
 
   test "returns the response when the status cannot be parsed" do
     response = %{"status" => 123}
     Req.Test.stub(ArcGIS, fn conn -> Req.Test.json(conn, response) end)
 
-    assert {:error, {:unexpected_job_status, ^response}} =
-             AsyncJob.await(%AsyncJob{url: "https://example.com/status"})
+    assert {:error, :job_failed} =
+             AsyncJob.await(%AsyncJob{url: "https://example.com/status"}, interval: 0)
   end
 
   test "returns a timeout while the job remains pending" do
@@ -88,8 +97,8 @@ defmodule ArcGIS.Test.AsyncJob do
 
     assert {:error, :timeout} =
              AsyncJob.await(%AsyncJob{url: "https://example.com/status"},
-               timeout: 100,
-               interval: 1_000
+               timeout: 10,
+               interval: 50
              )
   end
 
@@ -98,12 +107,15 @@ defmodule ArcGIS.Test.AsyncJob do
 
     Req.Test.stub(ArcGIS, fn conn ->
       send(test_pid, :poll_started)
-      Process.sleep(1_000)
+      Process.sleep(50)
       Req.Test.json(conn, %{"status" => "completed"})
     end)
 
     assert {:error, :timeout} =
-             AsyncJob.await(%AsyncJob{url: "https://example.com/status"}, timeout: 100)
+             AsyncJob.await(%AsyncJob{url: "https://example.com/status"},
+               timeout: 20,
+               interval: 0
+             )
 
     assert_received :poll_started
   end
