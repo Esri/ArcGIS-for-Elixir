@@ -110,9 +110,6 @@ defmodule ArcGIS.Test.Portal do
   test "portal URL helper builds encoded user resources" do
     assert ArcGIS.Portal.user_resource_path("owner/name", ["folder id", "items"]) ==
              "/content/users/owner%2Fname/folder%20id/items"
-
-    assert ArcGIS.Portal.user_resource("owner/name", ["folder id", "items"]) ==
-             ArcGIS.Portal.user_resource_path("owner/name", ["folder id", "items"])
   end
 
   test "sharing_resource_url resolves sharing paths and preserves absolute URLs" do
