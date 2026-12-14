@@ -59,13 +59,8 @@ defmodule ArcGIS.Feature.Service do
 
     form_data = %{"outputType" => "featureService", "createParameters" => params}
 
-    folder =
-      case parameters.folder_id do
-        nil -> ""
-        id -> "/#{id}"
-      end
-
-    resource = "/content/users/#{owner}#{folder}/createService"
+    resource =
+      Portal.user_resource_path(owner, List.wrap(parameters.folder_id) ++ ["createService"])
 
     case Portal.post(portal, resource, form_data, options) do
       {:ok, %{"itemId" => id, "serviceurl" => url}} ->
@@ -155,19 +150,15 @@ defmodule ArcGIS.Feature.Service do
     end
   end
 
-  @spec url(t()) :: {:ok, URI.t()} | {:error, term()}
-  @spec url(t(), Portal.request_options()) :: {:ok, URI.t()} | {:error, term()}
+  @spec admin_url(t()) :: {:ok, URI.t()} | {:error, term()}
+  @spec admin_url(t(), Portal.request_options()) :: {:ok, URI.t()} | {:error, term()}
   @doc """
   Returns the admin access URL for a feature service.
   """
   def admin_url(%__MODULE__{} = service, options \\ []) do
-    case url(service, options) do
-      {:ok, %URI{} = uri} ->
-        path = String.replace(uri.path, "/rest/services/", "/rest/admin/services/", global: false)
-        {:ok, %{uri | path: path}}
-
-      error ->
-        error
+    with {:ok, uri} <- url(service, options) do
+      path = String.replace(uri.path, "/rest/services/", "/rest/admin/services/", global: false)
+      {:ok, %{uri | path: path}}
     end
   end
 

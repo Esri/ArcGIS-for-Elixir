@@ -16,6 +16,23 @@ defmodule ArcGIS.Test.Feature do
   use ArcGIS.Test.Helper
   doctest ArcGIS.Portal
 
+  test "admin_url preserves the service URI while changing its path" do
+    Req.Test.stub(ArcGIS, fn conn ->
+      Req.Test.json(conn, %{
+        "id" => "admin-url-test",
+        "url" => "https://example.com/arcgis/rest/services/example/FeatureServer?token=value"
+      })
+    end)
+
+    service = %ArcGIS.Feature.Service{id: "admin-url-test", portal: Fixtures.portal()}
+
+    assert {:ok,
+            URI.parse(
+              "https://example.com/arcgis/rest/admin/services/example/FeatureServer?token=value"
+            )} ==
+             ArcGIS.Feature.Service.admin_url(service)
+  end
+
   test "query/3 constructds a valid query" do
     Req.Test.stub(
       ArcGIS,
