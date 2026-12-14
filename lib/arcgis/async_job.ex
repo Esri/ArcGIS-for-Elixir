@@ -131,16 +131,18 @@ defmodule ArcGIS.AsyncJob do
     |> handle_update(interval, options)
   end
 
-  defp handle_update({:ok, job}, interval, options),
-    do: handle_job_status(job, interval, options)
+  defp handle_update({:ok, job}, interval, options) do
+    handle_job_status(job, interval, options)
+  end
 
   defp handle_update({:ok, job, %{"status" => status}}, interval, options)
        when is_binary(status) do
     handle_job_status(%{job | status: parse_status(status)}, interval, options)
   end
 
-  defp handle_update({:ok, _job, %{"status" => _} = response}, _interval, _options),
-    do: {:error, {:unexpected_job_status, response}}
+  defp handle_update({:ok, _job, %{"status" => _} = response}, _interval, _options) do
+    {:error, {:unexpected_job_status, response}}
+  end
 
   defp handle_update({:ok, _job, _result}, _interval, _options), do: :ok
 
@@ -148,8 +150,9 @@ defmodule ArcGIS.AsyncJob do
 
   defp handle_job_status(%{status: :completed_successfully}, _interval, _options), do: :ok
 
-  defp handle_job_status(%{status: :completed_with_errors}, _interval, _options),
-    do: {:error, :job_failed}
+  defp handle_job_status(%{status: :completed_with_errors}, _interval, _options) do
+    {:error, :job_failed}
+  end
 
   defp handle_job_status(%{status: status} = job, interval, options)
        when status in [:pending, :in_progress] do
@@ -157,8 +160,9 @@ defmodule ArcGIS.AsyncJob do
     poll(job, interval, options)
   end
 
-  defp handle_job_status(%{status: status}, _interval, _options),
-    do: {:error, {:unexpected_job_status, status}}
+  defp handle_job_status(%{status: status}, _interval, _options) do
+    {:error, {:unexpected_job_status, status}}
+  end
 
   defp parse_status(status), do: status |> String.downcase() |> to_status()
 
