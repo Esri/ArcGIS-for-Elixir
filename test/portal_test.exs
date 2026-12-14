@@ -106,4 +106,21 @@ defmodule ArcGIS.Test.Portal do
                %{failures: [], updates: ["66a0fa165d1649ce8048e64e3fb61504"]}
     end
   end
+
+  test "portal URL helper builds encoded user resources" do
+    assert ArcGIS.Portal.user_resource_path("owner/name", ["folder id", "items"]) ==
+             "/content/users/owner%2Fname/folder%20id/items"
+  end
+
+  test "sharing_resource_url resolves sharing paths and preserves absolute URLs" do
+    portal = %{Fixtures.portal() | base_url: URI.parse("https://example.com/arcgis")}
+    resource = "/content/users/owner%2Fname/items/one/status"
+
+    assert ArcGIS.Portal.sharing_resource_url(portal, resource) ==
+             URI.parse("https://example.com/arcgis/sharing/rest" <> resource)
+
+    absolute = URI.parse("https://other.example.com/rest/services/test?f=json")
+    assert ArcGIS.Portal.sharing_resource_url(portal, absolute) == absolute
+    assert ArcGIS.Portal.sharing_resource_url(portal, URI.to_string(absolute)) == absolute
+  end
 end
