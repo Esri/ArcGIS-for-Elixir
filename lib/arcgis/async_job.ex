@@ -52,7 +52,7 @@ defmodule ArcGIS.AsyncJob do
   Creates an `%ArcGIS.AsyncJob{}` from a raw response map
   """
   def from_response(response) when is_map(response) do
-    status = Map.get(response, "status", "") |> String.downcase() |> to_status()
+    status = response |> Map.get("status", "") |> parse_status()
     url = Map.get(response, "resultUrl") || Map.get(response, "statusUrl")
     %__MODULE__{status: status, url: url}
   end
@@ -84,7 +84,8 @@ defmodule ArcGIS.AsyncJob do
       Telemetry.handle_success(telemetry)
 
       if valid_response?(body) do
-        {:ok, from_response(body)}
+        updated_job = from_response(body)
+        {:ok, %{updated_job | url: updated_job.url || job.url}}
       else
         {:ok, job, body}
       end
@@ -92,6 +93,74 @@ defmodule ArcGIS.AsyncJob do
       error -> Telemetry.handle_error(error, telemetry)
     end
   end
+
+  @doc """
+  Polls an async job until it completes, fails, or times out.
+
+  `:timeout` bounds the entire wait in milliseconds (default:
+  `ArcGIS.default_query_timeout/0`) and is also passed to `update/2` as the
+  request timeout. `:interval` sets the delay between polls in milliseconds
+  (default: 1000). All options are passed to `update/2`.
+
+  A successful response with neither a status field nor a job URL causes
+  `await/2` to return `:ok`; `update/2` returns that response as result data.
+  """
+  @spec await(t(), keyword()) :: :ok | {:error, term()}
+  def await(%__MODULE__{} = job, options \\ []) do
+    timeout = Keyword.get(options, :timeout, ArcGIS.default_query_timeout())
+    interval = Keyword.get(options, :interval, 1000)
+
+    task = Task.async(fn -> poll(job, interval, options) end)
+
+    case Task.yield(task, timeout) do
+      {:ok, result} ->
+        result
+
+      {:exit, reason} ->
+        exit(reason)
+
+      nil ->
+        Task.shutdown(task, :brutal_kill)
+        {:error, :timeout}
+    end
+  end
+
+  defp poll(job, interval, options) do
+    job
+    |> update(options)
+    |> handle_update(interval, options)
+  end
+
+  defp handle_update({:ok, job}, interval, options),
+    do: handle_job_status(job, interval, options)
+
+  defp handle_update({:ok, job, %{"status" => status}}, interval, options)
+       when is_binary(status) do
+    handle_job_status(%{job | status: parse_status(status)}, interval, options)
+  end
+
+  defp handle_update({:ok, _job, %{"status" => _} = response}, _interval, _options),
+    do: {:error, {:unexpected_job_status, response}}
+
+  defp handle_update({:ok, _job, _result}, _interval, _options), do: :ok
+
+  defp handle_update({:error, _} = error, _interval, _options), do: error
+
+  defp handle_job_status(%{status: :completed_successfully}, _interval, _options), do: :ok
+
+  defp handle_job_status(%{status: :completed_with_errors}, _interval, _options),
+    do: {:error, :job_failed}
+
+  defp handle_job_status(%{status: status} = job, interval, options)
+       when status in [:pending, :in_progress] do
+    Process.sleep(interval)
+    poll(job, interval, options)
+  end
+
+  defp handle_job_status(%{status: status}, _interval, _options),
+    do: {:error, {:unexpected_job_status, status}}
+
+  defp parse_status(status), do: status |> String.downcase() |> to_status()
 
   defp to_status("pending"), do: :pending
 
