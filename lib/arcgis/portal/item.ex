@@ -15,10 +15,11 @@
 defmodule ArcGIS.Portal.Item do
   @moduledoc """
   Provides a struct for ArcGIS portal items and functions to query, fetch,
-  create, update, delete, and share them.
+  create, publish, update, delete, and share them.
   """
 
   alias ArcGIS.Portal
+  alias ArcGIS.Portal.Item.{PublishParameters, PublishResult}
 
   # not include:
   #   advancedSettings: undocumented
@@ -50,6 +51,15 @@ defmodule ArcGIS.Portal.Item do
     :spatial_reference,
     :tags,
     :url
+  ]
+
+  @publish_form_fields [
+    :text,
+    :publish_parameters,
+    :output_type,
+    :build_initial_cache,
+    :delete_source_item_upon_completion,
+    :item_id_to_create
   ]
 
   defstruct [
@@ -185,6 +195,111 @@ defmodule ArcGIS.Portal.Item do
         error
     end
   end
+
+  @doc """
+  Publishes an existing item as a hosted service.
+
+  `parameters` is a `PublishParameters` struct. A map supplied as
+  `publish_parameters` is JSON-encoded; an encoded string is passed through.
+  Nil fields are omitted. The item's ID and owner determine the source and user.
+  Set `folder_id` in the parameters to publish into a folder.
+
+  Returns a list of `PublishResult` structs, each containing a job to poll.
+  A malformed response returns `{:invalid_publish_response, response}`.
+  File uploads are not supported; the source item must already exist.
+  """
+  @spec publish(Portal.t(), t(), PublishParameters.t(), Portal.request_options()) ::
+          {:ok, [PublishResult.t()]} | {:error, term()}
+  def publish(portal, item, parameters, options \\ [])
+
+  def publish(
+        %Portal{} = portal,
+        %__MODULE__{id: id, owner: owner},
+        %PublishParameters{} = parameters,
+        options
+      )
+      when is_binary(id) and id != "" and is_binary(owner) and owner != "" do
+    resource = Portal.user_resource_path(owner, List.wrap(parameters.folder_id) ++ ["publish"])
+
+    form_data =
+      parameters
+      |> Map.from_struct()
+      |> Enum.reduce(%{itemId: id}, &generate_publish_document/2)
+
+    case Portal.post(portal, resource, form_data, options) do
+      {:ok, response} -> publish_results(portal, owner, response)
+      {:error, _} = error -> error
+    end
+  end
+
+  def publish(%Portal{}, %__MODULE__{}, %PublishParameters{}, _options),
+    do: {:error, :invalid_publish_item}
+
+  defp generate_publish_document({_, nil}, acc), do: acc
+
+  defp generate_publish_document({:publish_parameters, parameters}, acc)
+       when is_map(parameters) do
+    Map.put(acc, :publishParameters, JSON.encode!(parameters))
+  end
+
+  defp generate_publish_document({:file_type, value}, acc), do: Map.put(acc, :filetype, value)
+
+  defp generate_publish_document({key, value}, acc) when key in @publish_form_fields,
+    do: Map.put(acc, Inflex.camelize(key, :lower), value)
+
+  defp generate_publish_document(_, acc), do: acc
+
+  defp publish_results(portal, owner, %{"services" => [_ | _] = services} = response) do
+    results =
+      Enum.reduce_while(services, [], fn service, results ->
+        case publish_result(portal, owner, service, response) do
+          {:ok, result} -> {:cont, [result | results]}
+          :error -> {:halt, :error}
+        end
+      end)
+
+    case results do
+      :error -> invalid_publish_response(response)
+      results -> {:ok, Enum.reverse(results)}
+    end
+  end
+
+  defp publish_results(_portal, _owner, response), do: invalid_publish_response(response)
+
+  defp publish_result(_, _, %{"error" => _}, _), do: :error
+  defp publish_result(_, _, %{"success" => false}, _), do: :error
+
+  defp publish_result(
+         portal,
+         owner,
+         %{"serviceItemId" => id, "jobId" => job_id} = service,
+         response
+       )
+       when is_binary(id) and id != "" and is_binary(job_id) and job_id != "" do
+    url = Map.get(service, "serviceurl") || Map.get(service, "serviceURL")
+
+    if is_nil(url) or (is_binary(url) and url != "") do
+      status_url =
+        portal
+        |> Portal.sharing_resource_url(Portal.user_resource_path(owner, ["items", id, "status"]))
+        |> Map.put(:query, URI.encode_query(%{jobType: "publish", jobId: job_id}))
+        |> URI.to_string()
+
+      {:ok,
+       %PublishResult{
+         item_id: id,
+         url: url,
+         job: %ArcGIS.AsyncJob{status: :pending, url: status_url},
+         response: response
+       }}
+    else
+      :error
+    end
+  end
+
+  defp publish_result(_, _, _, _), do: :error
+
+  defp invalid_publish_response(response), do: {:error, {:invalid_publish_response, response}}
 
   @type deletion_results :: %{
           deletions: [String.t()],

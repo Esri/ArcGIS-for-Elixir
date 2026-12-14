@@ -123,4 +123,350 @@ defmodule ArcGIS.Test.Portal do
     assert ArcGIS.Portal.sharing_resource_url(portal, absolute) == absolute
     assert ArcGIS.Portal.sharing_resource_url(portal, URI.to_string(absolute)) == absolute
   end
+
+  describe "item/publish" do
+    alias ArcGIS.Portal.Item.{PublishParameters, PublishResult}
+
+    test "publishes an item and returns a job for each service" do
+      item = %ArcGIS.Portal.Item{id: "source-id", owner: "owner/name"}
+
+      response = %{
+        "services" => [
+          %{
+            "serviceItemId" => "one",
+            "serviceurl" => "https://example.com/service",
+            "jobId" => "job+1",
+            "type" => "Feature Service"
+          },
+          %{"serviceItemId" => "two", "jobId" => "job-2"}
+        ]
+      }
+
+      Req.Test.stub(ArcGIS, fn conn ->
+        assert conn.method == "POST"
+        assert conn.request_path == "/sharing/rest/content/users/owner%2Fname/folder%20id/publish"
+        assert Plug.Conn.get_req_header(conn, "x-esri-authorization") == ["Bearer token"]
+        assert conn.body_params["itemId"] == "source-id"
+        assert conn.body_params["filetype"] == "csv"
+        assert conn.body_params["deleteSourceItemUponCompletion"] == "false"
+        assert conn.body_params["buildInitialCache"] == "false"
+        assert conn.body_params["outputType"] == "sceneService"
+        assert conn.body_params["itemIdToCreate"] == "new-id"
+        refute Map.has_key?(conn.body_params, "folderId")
+        assert JSON.decode!(conn.body_params["publishParameters"]) == %{"name" => "service"}
+        Req.Test.json(conn, response)
+      end)
+
+      assert {:ok,
+              [
+                %PublishResult{
+                  item_id: "one",
+                  url: "https://example.com/service",
+                  job: %ArcGIS.AsyncJob{status: :pending, url: job_url},
+                  response: ^response
+                },
+                %PublishResult{item_id: "two", url: nil, job: %ArcGIS.AsyncJob{}}
+              ]} =
+               ArcGIS.Portal.Item.publish(
+                 Fixtures.portal(),
+                 item,
+                 %PublishParameters{
+                   file_type: "csv",
+                   publish_parameters: %{name: "service"},
+                   output_type: "sceneService",
+                   build_initial_cache: false,
+                   delete_source_item_upon_completion: false,
+                   item_id_to_create: "new-id",
+                   folder_id: "folder id"
+                 },
+                 auth_token: "token"
+               )
+
+      uri = URI.parse(job_url)
+      assert uri.path == "/sharing/rest/content/users/owner%2Fname/items/one/status"
+      assert URI.decode_query(uri.query) == %{"jobType" => "publish", "jobId" => "job+1"}
+    end
+
+    test "allows optional publish parameters to be omitted and propagates errors" do
+      item = %ArcGIS.Portal.Item{id: "source-id", owner: "owner"}
+
+      Req.Test.stub(ArcGIS, fn conn ->
+        assert conn.request_path == "/sharing/rest/content/users/owner/publish"
+        refute Map.has_key?(conn.body_params, "publishParameters")
+        Req.Test.json(conn, %{"error" => %{"code" => 400, "message" => "Cannot publish"}})
+      end)
+
+      assert {:error, "Cannot publish"} =
+               ArcGIS.Portal.Item.publish(Fixtures.portal(), item, %PublishParameters{
+                 file_type: "serviceDefinition"
+               })
+    end
+
+    test "preserves already encoded publish parameters" do
+      item = %ArcGIS.Portal.Item{id: "source-id", owner: "owner"}
+
+      Req.Test.stub(ArcGIS, fn conn ->
+        assert conn.body_params["publishParameters"] == ~s({"name":"service"})
+        Req.Test.json(conn, %{"services" => [%{"serviceItemId" => "id", "jobId" => "job"}]})
+      end)
+
+      assert {:ok, [%PublishResult{item_id: "id"}]} =
+               ArcGIS.Portal.Item.publish(Fixtures.portal(), item, %PublishParameters{
+                 file_type: "csv",
+                 publish_parameters: ~s({"name":"service"})
+               })
+    end
+
+    test "preserves a malformed response with allocated item IDs" do
+      item = %ArcGIS.Portal.Item{id: "source-id", owner: "owner"}
+
+      response = %{
+        "services" => [
+          %{"serviceItemId" => "first", "jobId" => "job"},
+          %{"serviceItemId" => "second"},
+          %{"serviceItemId" => "third", "jobId" => "job"}
+        ]
+      }
+
+      Req.Test.stub(ArcGIS, fn conn -> Req.Test.json(conn, response) end)
+
+      assert {:error, {:invalid_publish_response, ^response}} =
+               ArcGIS.Portal.Item.publish(Fixtures.portal(), item, %PublishParameters{})
+    end
+
+    test "rejects an empty service list" do
+      response = %{"services" => []}
+      Req.Test.stub(ArcGIS, fn conn -> Req.Test.json(conn, response) end)
+
+      assert {:error, {:invalid_publish_response, ^response}} =
+               ArcGIS.Portal.Item.publish(
+                 Fixtures.portal(),
+                 %ArcGIS.Portal.Item{id: "source-id", owner: "owner"},
+                 %PublishParameters{}
+               )
+    end
+
+    test "rejects a service-level failure while preserving its item ID" do
+      response = %{
+        "services" => [%{"serviceItemId" => "id", "jobId" => "job", "success" => false}]
+      }
+
+      Req.Test.stub(ArcGIS, fn conn -> Req.Test.json(conn, response) end)
+
+      assert {:error, {:invalid_publish_response, ^response}} =
+               ArcGIS.Portal.Item.publish(
+                 Fixtures.portal(),
+                 %ArcGIS.Portal.Item{id: "source-id", owner: "owner"},
+                 %PublishParameters{}
+               )
+    end
+
+    test "rejects items without an ID or owner" do
+      assert {:error, :invalid_publish_item} =
+               ArcGIS.Portal.Item.publish(
+                 Fixtures.portal(),
+                 %ArcGIS.Portal.Item{owner: "owner"},
+                 %PublishParameters{}
+               )
+
+      assert {:error, :invalid_publish_item} =
+               ArcGIS.Portal.Item.publish(
+                 Fixtures.portal(),
+                 %ArcGIS.Portal.Item{id: "source"},
+                 %PublishParameters{}
+               )
+    end
+  end
+
+  describe "scene service" do
+    test "fetches the service's layer list and individual layer metadata" do
+      scene = %ArcGIS.Scene.Service{
+        portal: Fixtures.portal(),
+        id: "scene-id",
+        owner: "owner",
+        url: "https://example.com/arcgis/rest/services/scene/SceneServer"
+      }
+
+      Req.Test.stub(ArcGIS, fn conn ->
+        assert conn.method == "GET"
+        assert conn.query_params["f"] == "json"
+        assert Plug.Conn.get_req_header(conn, "x-esri-authorization") == ["Bearer token"]
+
+        case conn.request_path do
+          "/arcgis/rest/services/scene/SceneServer" ->
+            Req.Test.json(conn, %{"layers" => [%{"id" => 2, "name" => "Buildings"}]})
+
+          "/arcgis/rest/services/scene/SceneServer/layers/2" ->
+            Req.Test.json(conn, %{"id" => 2, "store" => %{"rootNode" => "./nodes/root"}})
+        end
+      end)
+
+      assert {:ok, [%{"id" => 2, "name" => "Buildings"}]} =
+               ArcGIS.Scene.layers(scene, auth_token: "token")
+
+      assert {:ok, %{"id" => 2, "store" => %{"rootNode" => "./nodes/root"}}} =
+               ArcGIS.Scene.layer(scene, 2, auth_token: "token")
+    end
+
+    test "reports invalid scene metadata and service errors" do
+      scene = %ArcGIS.Scene.Service{
+        portal: Fixtures.portal(),
+        id: "scene-id",
+        owner: "owner",
+        url: "https://example.com/arcgis/rest/services/scene/SceneServer"
+      }
+
+      assert {:error, :invalid_scene_layer_id} = ArcGIS.Scene.layer(scene, -1)
+
+      assert {:error, {:invalid_scene_service_url, "not-a-url"}} =
+               ArcGIS.Scene.layers(%{scene | url: "not-a-url"})
+
+      Req.Test.stub(ArcGIS, fn conn -> Req.Test.json(conn, %{"name" => "scene"}) end)
+
+      assert {:error, {:invalid_scene_service_response, %{"name" => "scene"}}} =
+               ArcGIS.Scene.layers(scene)
+
+      Req.Test.stub(ArcGIS, fn conn ->
+        Req.Test.json(conn, %{"error" => %{"code" => 404, "message" => "Layer not found"}})
+      end)
+
+      assert {:error, "Layer not found"} = ArcGIS.Scene.layer(scene, 2)
+    end
+
+    test "publishes and returns a scene and a pollable job" do
+      portal = Fixtures.portal()
+      item = %ArcGIS.Portal.Item{id: "feature", owner: "owner name"}
+      parameters = %{name: "scene", targetSR: %{wkid: 4326}}
+
+      Req.Test.stub(ArcGIS, fn conn ->
+        case conn.method do
+          "POST" ->
+            assert conn.request_path ==
+                     "/sharing/rest/content/users/owner%20name/folder/publish"
+
+            assert conn.body_params["itemId"] == "feature"
+            assert conn.body_params["filetype"] == "featureService"
+            assert conn.body_params["outputType"] == "sceneService"
+            assert conn.body_params["buildInitialCache"] == "false"
+
+            assert JSON.decode!(conn.body_params["publishParameters"]) ==
+                     %{"name" => "scene", "targetSR" => %{"wkid" => 4326}}
+
+            Req.Test.json(conn, %{
+              "services" => [
+                %{
+                  "serviceItemId" => "scene-id",
+                  "serviceurl" => "https://example.com/arcgis/rest/services/scene/SceneServer",
+                  "jobId" => "job+1"
+                }
+              ]
+            })
+
+          "GET" ->
+            assert conn.request_path ==
+                     "/sharing/rest/content/users/owner%20name/items/scene-id/status"
+
+            assert conn.query_params["jobType"] == "publish"
+            assert conn.query_params["jobId"] == "job+1"
+            assert Plug.Conn.get_req_header(conn, "x-esri-authorization") == ["Bearer token"]
+            Req.Test.json(conn, %{"status" => "completed"})
+        end
+      end)
+
+      assert {:ok, scene, job} =
+               ArcGIS.Scene.Service.publish(portal, item, parameters,
+                 folder_id: "folder",
+                 build_initial_cache: false,
+                 auth_token: "token"
+               )
+
+      assert %ArcGIS.Scene.Service{id: "scene-id", owner: "owner name"} = scene
+      assert :ok = ArcGIS.AsyncJob.await(job, auth_token: "token", interval: 0)
+    end
+
+    test "preserves an allocated item in a malformed publish response" do
+      response = %{"services" => [%{"serviceItemId" => "scene-id"}]}
+
+      Req.Test.stub(ArcGIS, fn conn ->
+        refute Map.has_key?(conn.body_params, "buildInitialCache")
+        Req.Test.json(conn, response)
+      end)
+
+      assert {:error,
+              {:invalid_scene_publish_response, ^response,
+               %ArcGIS.Portal.Item{id: "scene-id", owner: "owner", type: "Scene Service"}}} =
+               ArcGIS.Scene.Service.publish(
+                 Fixtures.portal(),
+                 %ArcGIS.Portal.Item{id: "feature", owner: "owner"},
+                 %{}
+               )
+    end
+
+    test "preserves the response and item when a scene URL is missing" do
+      response = %{"services" => [%{"serviceItemId" => "scene-id", "jobId" => "job"}]}
+      Req.Test.stub(ArcGIS, fn conn -> Req.Test.json(conn, response) end)
+
+      assert {:error,
+              {:invalid_scene_publish_response, ^response,
+               %ArcGIS.Portal.Item{id: "scene-id", owner: "owner"}}} =
+               ArcGIS.Scene.Service.publish(
+                 Fixtures.portal(),
+                 %ArcGIS.Portal.Item{id: "feature", owner: "owner"},
+                 %{}
+               )
+    end
+
+    test "returns a cache job with an absolute admin URL" do
+      scene = %ArcGIS.Scene.Service{
+        portal: Fixtures.portal(),
+        id: "scene-id",
+        owner: "owner",
+        url: "https://example.com/arcgis/rest/services/scene/SceneServer"
+      }
+
+      Req.Test.stub(ArcGIS, fn conn ->
+        case conn.method do
+          "POST" ->
+            assert conn.request_path ==
+                     "/arcgis/rest/admin/services/scene/SceneServer/rebuildCache"
+
+            assert conn.body_params["layers"] == "0,2"
+
+            Req.Test.json(conn, %{"jobId" => "job-1", "jobUrl" => "jobs/job-1", "success" => true})
+
+          "GET" ->
+            assert conn.request_path ==
+                     "/arcgis/rest/admin/services/scene/SceneServer/jobs/job-1"
+
+            Req.Test.json(conn, %{"status" => "completed"})
+        end
+      end)
+
+      assert {:ok,
+              %ArcGIS.AsyncJob{
+                url: "https://example.com/arcgis/rest/admin/services/scene/SceneServer/jobs/job-1"
+              } = job} = ArcGIS.Scene.Service.rebuild_cache(scene, [0, 2])
+
+      assert :ok = ArcGIS.AsyncJob.await(job, interval: 0)
+    end
+
+    test "rejects invalid scene URLs and unsuccessful cache responses" do
+      scene = %ArcGIS.Scene.Service{
+        portal: Fixtures.portal(),
+        id: "scene-id",
+        owner: "owner",
+        url: "https://example.com/not-a-service"
+      }
+
+      assert {:error, {:invalid_scene_service_url, _}} =
+               ArcGIS.Scene.Service.rebuild_cache(scene, [0])
+
+      scene = %{scene | url: "https://example.com/rest/services/scene/SceneServer"}
+      response = %{"jobId" => "job-1", "success" => false}
+      Req.Test.stub(ArcGIS, fn conn -> Req.Test.json(conn, response) end)
+
+      assert {:error, {:invalid_cache_rebuild_response, ^response}} =
+               ArcGIS.Scene.Service.rebuild_cache(scene, [0])
+    end
+  end
 end
