@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v1.0.7
+
+* Improvements
+  * `ArcGIS.AsyncJob.await/2` provides a simple way to wait for an asyncronous job to complete,
+    encapsulating the necessary polling as well as extracting the result.
+* Janitorial
+  * Various typo fixes in documentation and code
+  * DRY'ing of some common patterns in the code, such as constructing user-specific endpoint URLs
+
 ## v1.0.6
 
 Re-release of v1.0.5 due to packaging issue. No changes.
