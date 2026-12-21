@@ -145,7 +145,7 @@ defmodule ArcGIS.AsyncJob do
 
   defp update_job_status(%__MODULE__{} = job, _), do: job
 
-  defp poll({:ok, %{status: status}, result}, _interval, _options)
+  defp poll({:ok, %{status: status}, _result}, _interval, _options)
        when status in [:completed_with_errors, :unknown] do
     {:error, :job_failed}
   end
@@ -188,8 +188,8 @@ defmodule ArcGIS.AsyncJob do
   defp to_status("failed"), do: :completed_with_errors
   defp to_status(_), do: :unknown
 
-  defp is_done?(%__MDOULE__{status: :in_progress}), do: false
-  defp is_done?(%__MDOULE__{status: :pending}), do: false
+  defp is_done?(%__MODULE__{status: :in_progress}), do: false
+  defp is_done?(%__MODULE__{status: :pending}), do: false
   defp is_done?(_), do: true
 
   defp build_request(url, options) do
