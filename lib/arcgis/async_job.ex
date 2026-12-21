@@ -94,7 +94,7 @@ defmodule ArcGIS.AsyncJob do
           true -> %__MODULE__{job | status: :completed_successfully}
         end
 
-      if is_done?(job) do
+      if done?(job) do
         {:ok, job, body}
       else
         {:ok, job}
@@ -188,9 +188,9 @@ defmodule ArcGIS.AsyncJob do
   defp to_status("failed"), do: :completed_with_errors
   defp to_status(_), do: :unknown
 
-  defp is_done?(%__MODULE__{status: :in_progress}), do: false
-  defp is_done?(%__MODULE__{status: :pending}), do: false
-  defp is_done?(_), do: true
+  defp done?(%__MODULE__{status: :in_progress}), do: false
+  defp done?(%__MODULE__{status: :pending}), do: false
+  defp done?(_), do: true
 
   defp build_request(url, options) do
     params =
